@@ -24,6 +24,13 @@ original audio, a custom resolution and a background colour of your choice.
 - Pre-rendered glyph atlas: stays smooth even with very dense grids
 - PNG frame dump (`--record`)
 
+## Demo
+
+A 13-second **1080p / 60 fps** render is attached to the
+[v1.0.0 release](https://github.com/Idlyex/video-to-ascii/releases/tag/v1.0.0)
+(`video-to-ascii-demo-1080p60.mp4`), made with
+`--size 1920x1080 --crf 14 --preset slow`.
+
 ## Requirements
 
 - Python 3.8+
