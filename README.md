@@ -1,12 +1,11 @@
-# hand_video — ASCII video renderer
+# video-to-ascii
 
-Turn **any** video or GIF into a glowing character-art animation, inspired by
-the "god's hand" ASCII renderer (`hand.py`, art by [@k30d](https://t.me/k30d)).
+Turn **any** video or GIF into glowing ASCII character art.
 
-Every frame is decoded by `ffmpeg`, downscaled to a character grid, converted
-into glyphs + edge slashes, colourised from the source pixels and finished with
-a bloom pass. It plays in a window or fullscreen and can render the result back
-to an `.mp4` with the original audio.
+Every frame is decoded by `ffmpeg`, sampled onto a character grid, colourised
+from the source pixels and finished with a bloom pass. It plays in a window or
+fullscreen, and can render the result back to a high-quality `.mp4` — with the
+original audio, a custom resolution and a background colour of your choice.
 
 ```
 .:;-=+*xo%#&@   <- brightness ramp
@@ -16,13 +15,14 @@ to an `.mp4` with the original audio.
 ## Features
 
 - Works with any video/GIF that ffmpeg can read (mp4, mkv, webm, mov, gif, ...)
-- Fullscreen mode (`--full`), `Esc` to quit
+- Fullscreen mode (`--full`), `Esc` to quit — Windows, Linux and macOS
+- Custom canvas size with `--size WxH`
+- Custom background colour with `--bg` (name, `#hex` or `R,G,B`)
+- High-quality MP4 export with the original audio (`--save out.mp4`)
 - Aspect ratio is preserved (automatic letterboxing)
 - Optional inverted look: glowing figures on a black background (`--invert`)
-- Renders to `.mp4` with the original audio track (`--save out.mp4`)
-- PNG frame dump (`--record`)
 - Pre-rendered glyph atlas: stays smooth even with very dense grids
-- Cross-platform: Windows, Linux, macOS
+- PNG frame dump (`--record`)
 
 ## Requirements
 
@@ -51,7 +51,7 @@ python -m pip install -r requirements.txt
 ## Quick start
 
 ```bash
-python hand_video.py 1.mp4
+python video_to_ascii.py 1.mp4
 ```
 
 or double-click `run_video.bat` (Windows) / `./run_video.sh` (Linux/macOS).
@@ -71,13 +71,17 @@ Controls: **Space** — restart, **Esc** — quit.
 |---|---|
 | `VIDEO` | Path to the input video/GIF (default: `1.mp4`) |
 | `--full` | Fullscreen (uses `pygame.SCALED`, works on Linux too) |
+| `--size WxH` | Output canvas size, e.g. `1920x1080` (default `1280x720`) |
+| `--bg COLOUR` | Background colour: `black`, `navy`, `#1a1a2e`, `20,20,40`, ... |
 | `--invert` | Invert brightness: bright figures on black instead of a bright field |
 | `--no-invert` | Force the normal look (default) |
-| `--font N` | Glyph size, `4`–`20` (default `11`). Smaller = denser grid |
+| `--font N` | Glyph size, `4`–`20` (default `8`). Smaller = denser grid |
 | `--threshold F` | Cells darker than `F` are left empty, `0.0`–`1.0` (default `0.45`) |
 | `--fps N` | Render/decode rate (default `60`). Use `30` on slower machines |
 | `--no-glow` | Disable the bloom pass (faster) |
 | `--save out.mp4` | Render one full loop to `out.mp4` (keeps original audio) |
+| `--crf N` | x264 quality, `0`–`51`; lower = better/bigger (default `18`) |
+| `--preset P` | x264 speed preset: `ultrafast` … `slow` (default `medium`) |
 | `--record` | Dump every frame as PNG into `frames_video/` |
 | `--frames N` | Stop after `N` frames (with `--record` / `--save`) |
 | `--out DIR` | Output directory for `--record` (default `frames_video`) |
@@ -86,40 +90,72 @@ Controls: **Space** — restart, **Esc** — quit.
 | `--bench N` | Benchmark `N` frames and print average ms/fps |
 | `-h`, `--help` | Show help |
 
+### Background colours
+
+`--bg` accepts:
+
+- a name — `black`, `white`, `gray`, `red`, `green`, `blue`, `navy`, `teal`,
+  `purple`, `orange`, `pink`, `brown`, `olive`, `maroon`, ...
+- a hex value — `#1a1a2e`, `1a1a2e`, `#f0f`
+- `R,G,B` — `20,20,40`
+
+Empty cells become transparent-to-background, so the colour shows through the
+letterbox bars and every dark area of the frame.
+
+## High-quality export
+
+Render the whole clip to a shareable MP4 at 1080p, 60 fps, with sound:
+
+```bash
+python video_to_ascii.py input.mp4 --save output.mp4 \
+    --size 1920x1080 --crf 14 --preset slow
+```
+
+- `--crf 14` is visually near-lossless; `18` is the default balance.
+- `--preset slow` squeezes out the best quality per byte (slower encode).
+- Audio from the source is muxed back automatically; playback stays silent.
+- `--frames N` limits the export to `N` frames (handy for quick tests).
+
 ## Examples
 
 ```bash
 # windowed, any file
-python hand_video.py "C:\videos\clip.mkv"
+python video_to_ascii.py "C:\videos\clip.mkv"
 
 # fullscreen, glowing figures on black
-python hand_video.py clip.mp4 --full --invert
+python video_to_ascii.py clip.mp4 --full --invert
 
 # very dense grid, 30 fps for a weak laptop
-python hand_video.py clip.mp4 --font 4 --fps 30
+python video_to_ascii.py clip.mp4 --font 4 --fps 30
+
+# dark blue background, Full HD output
+python video_to_ascii.py clip.mp4 --bg navy --size 1920x1080 --full
 
 # render a shareable video (one loop, with sound)
-python hand_video.py clip.mp4 --save out.mp4
+python video_to_ascii.py clip.mp4 --save out.mp4
+
+# max-quality 1080p export
+python video_to_ascii.py clip.mp4 --save out.mp4 --size 1920x1080 --crf 14 --preset slow
 
 # still frame for a thumbnail
-python hand_video.py clip.mp4 --preview shot.png --at 4.5 --font 11
+python video_to_ascii.py clip.mp4 --preview shot.png --at 4.5 --font 8
 
 # check performance
-python hand_video.py clip.mp4 --bench 120 --font 6
+python video_to_ascii.py clip.mp4 --bench 120 --font 6
 ```
 
 ## Performance
 
-Rendering cost depends mostly on the output resolution (fixed at 1280×720) and
-slightly on the grid density. The glyph atlas makes small fonts usable — the old
-per-cell blitting approach dropped to ~20 fps at `--font 5`, while the current
-implementation keeps ~60+ fps.
+Rendering cost depends mostly on the canvas resolution and the grid density.
+The glyph atlas makes small fonts usable — the old per-cell blitting approach
+dropped to ~20 fps at `--font 5`, while the current implementation stays around
+60+ fps on the same machine.
 
-Approximate numbers on a mid-range desktop (Windows, Python 3.13):
+Approximate numbers at the default `1280x720` canvas (Windows, Python 3.13):
 
 | `--font` | grid | fps |
 |---|---|---|
-| 4 | 426×180 | ~60 |
+| 4 | 426×180 | ~58 |
 | 6 | 320×120 | ~80 |
 | 8 | 256×90 | ~85 |
 | 11 | 213×65 | ~90 |
@@ -135,15 +171,16 @@ or `--no-glow`.
    Python — no temporary files.
 2. Luminance picks a glyph from the ramp, the gradient direction picks an edge
    slash, and the source colour is quantised to 4 bits per channel.
-3. Every (glyph, colour) combination is pre-rendered once into a numpy atlas.
-   A frame is assembled with a single vectorised gather + scatter, so dense
-   grids don't mean thousands of Python-level blits.
+3. Every (glyph, colour) combination is pre-rendered once into a numpy atlas,
+   composited over the chosen background. A frame is assembled with a single
+   vectorised gather + scatter, so dense grids don't mean thousands of
+   Python-level blits.
 4. A cheap bloom (downscale → upscale → additive blend) gives the glow.
 
 ## Project layout
 
 ```
-hand_video.py        the renderer
+video_to_ascii.py    the renderer
 run_video.bat        Windows launcher
 run_fullscreen.bat   Windows fullscreen launcher
 run_video.sh         Linux/macOS launcher
@@ -153,10 +190,8 @@ requirements.txt     Python dependencies
 
 ## Notes
 
-- The repo ships without sample footage. Drop your own video in as `1.mp4` or
-  pass any path on the command line. `--save out.mp4` makes a shareable result.
-- `hand.py` (the original renderer this is inspired by) is not included: the
-  artwork and script belong to their author.
+- There is no bundled sample footage: pass any video path, or drop your own
+  file in as `1.mp4`.
 - Audio is only used when exporting with `--save`; live playback is silent.
 
 ## License

@@ -1,18 +1,20 @@
 """
-ASCII video renderer in the spirit of hand.py (art by @k30d).
+video_to_ascii — turn any video or GIF into glowing ASCII character art.
 
-Plays a video/GIF frame-by-frame through an ffmpeg pipe and redraws every
-frame as a grid of glowing characters with edge slashes and bloom.
+Every frame is decoded by ffmpeg, sampled onto a character grid, colourised
+from the source pixels and finished with a bloom pass.
 
-    python hand_video.py 1.mp4
-    python hand_video.py 1.mp4 --invert          # glowing figures on black
-    python hand_video.py 1.mp4 --full            # fullscreen (Esc quits)
-    python hand_video.py 1.mp4 --save out.mp4    # render one loop to mp4
-    python hand_video.py 1.mp4 --record          # dump PNG frames
-    python hand_video.py 1.mp4 --preview p.png --at 2
+    python video_to_ascii.py 1.mp4
+    python video_to_ascii.py 1.mp4 --full            # fullscreen (Esc quits)
+    python video_to_ascii.py 1.mp4 --bg navy --size 1920x1080
+    python video_to_ascii.py 1.mp4 --save out.mp4    # one loop, max quality
+    python video_to_ascii.py 1.mp4 --invert          # glowing figures on black
+    python video_to_ascii.py 1.mp4 --record          # dump PNG frames
+    python video_to_ascii.py 1.mp4 --preview p.png --at 2
 
-Tuning: --font 4..14 (default 11), --threshold 0.2..0.7 (default 0.45),
+Tuning: --font 4..14 (default 8), --threshold 0.2..0.7 (default 0.45),
         --fps 30 for slower machines, --no-glow to disable bloom.
+Export: --size WxH, --bg black|#1a1a2e|20,20,40, --crf 0..51, --preset slow.
 Keys: SPACE restart, ESC quit.
 """
 import atexit
@@ -30,9 +32,9 @@ import pygame
 WIDTH, HEIGHT = 1280, 720
 FPS = 60
 BG = (0, 0, 0)
-WINDOW_TITLE = "gods_hand // video"
+WINDOW_TITLE = "video to ascii"
 
-FONT_SIZE = 11
+FONT_SIZE = 8
 MIN_FONT = 4           # below this the grid gets too dense for 60 fps
 RAMP = ".:;-=+*xo%#&@"
 SLASH = "-/|\\"
@@ -54,14 +56,70 @@ PREVIEW_AT = 0.0
 OUT_DIR = "frames_video"
 SAVE = None
 FULLSCREEN = False
+CRF = 18
+PRESET = "medium"
+
+NAMED_COLOURS = {
+    "black": (0, 0, 0),
+    "white": (255, 255, 255),
+    "gray": (128, 128, 128),
+    "grey": (128, 128, 128),
+    "silver": (192, 192, 192),
+    "red": (220, 40, 40),
+    "green": (40, 200, 80),
+    "lime": (0, 255, 0),
+    "blue": (60, 90, 255),
+    "navy": (10, 16, 60),
+    "cyan": (0, 220, 220),
+    "aqua": (0, 255, 255),
+    "teal": (0, 128, 128),
+    "magenta": (220, 40, 220),
+    "fuchsia": (255, 0, 255),
+    "purple": (90, 20, 130),
+    "yellow": (240, 220, 40),
+    "orange": (240, 140, 30),
+    "pink": (255, 120, 180),
+    "brown": (110, 70, 40),
+    "olive": (100, 100, 20),
+    "maroon": (110, 20, 20),
+}
 
 TIMING = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 LVL = 15  # 4 bits per colour channel in the glyph cache
 
 
 # ---------------------------------------------------------------- argv
+def parse_colour(text):
+    t = text.strip().lower()
+    if t in NAMED_COLOURS:
+        return NAMED_COLOURS[t]
+    if t.startswith("#"):
+        t = t[1:]
+    if "," in t:
+        parts = [int(p) for p in t.split(",")]
+        if len(parts) != 3:
+            raise SystemExit(f"bad --bg value: {text}")
+        return tuple(max(0, min(255, p)) for p in parts)
+    if len(t) == 3:
+        t = "".join(ch * 2 for ch in t)
+    if len(t) == 6:
+        return tuple(int(t[i:i + 2], 16) for i in (0, 2, 4))
+    raise SystemExit(f"bad --bg value: {text}")
+
+
+def parse_size(text):
+    try:
+        w, h = text.lower().replace("*", "x").split("x")
+        w, h = int(w), int(h)
+    except ValueError:
+        raise SystemExit(f"bad --size value: {text} (expected WxH, e.g. 1920x1080)")
+    if w < 160 or h < 120 or w > 7680 or h > 4320:
+        raise SystemExit(f"--size out of range: {text}")
+    return w - (w % 2), h - (h % 2)  # even dimensions keep yuv420p happy
+
+
 def parse_args(argv):
-    global INVERT_MODE, RECORD, RECORD_FRAMES, BENCH, PREVIEW, PREVIEW_AT, FONT_SIZE, OUT_DIR, THRESHOLD, SAVE, FULLSCREEN, FPS, GLOW
+    global INVERT_MODE, RECORD, RECORD_FRAMES, BENCH, PREVIEW, PREVIEW_AT, FONT_SIZE, OUT_DIR, THRESHOLD, SAVE, FULLSCREEN, FPS, GLOW, WIDTH, HEIGHT, BG, CRF, PRESET
     video, out_dir = None, None
     i = 0
     while i < len(argv):
@@ -74,6 +132,18 @@ def parse_args(argv):
             FULLSCREEN = True
         elif a == "--no-glow":
             GLOW = 0
+        elif a == "--size":
+            i += 1
+            WIDTH, HEIGHT = parse_size(argv[i])
+        elif a == "--bg":
+            i += 1
+            BG = parse_colour(argv[i])
+        elif a == "--crf":
+            i += 1
+            CRF = max(0, min(51, int(argv[i])))
+        elif a == "--preset":
+            i += 1
+            PRESET = argv[i]
         elif a == "--fps":
             i += 1
             FPS = max(1, min(240, int(argv[i])))
@@ -229,16 +299,22 @@ class Composer:
         self.codes_ramp = np.array([CHARSET.index(c) for c in RAMP], dtype=np.uint8)
         self.codes_slash = np.array([CHARSET.index(c) for c in SLASH_ORDER], dtype=np.uint8)
 
-        vals = np.arange(BASE, dtype=np.uint16) * 255 // LVL
+        vals = (np.arange(BASE, dtype=np.uint16) * 255 // LVL)
         pal = np.stack(np.meshgrid(vals, vals, vals, indexing="ij"), -1)  # (r,g,b,3)
+        bg = np.array(BG, dtype=np.uint16)
         atlas = np.zeros((NCODE, BASE, BASE, BASE, ch, cw, 3), np.uint8)
+        atlas[EMPTY_CODE] = bg.astype(np.uint8)  # empty cells show the background
         for code, char in enumerate(CHARSET):
             surf = pygame.Surface((cw, ch), pygame.SRCALPHA)
             surf.blit(font.render(char, True, (255, 255, 255)), (0, 0))
             alpha = pygame.surfarray.array_alpha(surf).T.astype(np.uint16)  # (ch, cw)
+            a = alpha[None, None, None, :, :, None]
+            # Composite the glyph over the background colour once, so the final
+            # frame is opaque and can be blitted without per-pixel alpha.
             atlas[code] = (
-                alpha[None, None, None, :, :, None] * pal[:, :, :, None, None, :] // 255
-            ).astype(np.uint8)
+                pal[:, :, :, None, None, :] * a
+                + bg[None, None, None, None, None, :] * (255 - a)
+            ) // 255
         self.atlas = atlas.reshape(NCODE * BASE ** 3, ch * cw * 3)
 
     def indices(self, frame):
@@ -313,8 +389,9 @@ class Encoder:
         if audio_source and os.path.isfile(audio_source):
             cmd += ["-i", audio_source, "-map", "0:v:0", "-map", "1:a?",
                     "-c:a", "aac", "-b:a", "192k", "-shortest"]
-        cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "18",
-                "-pix_fmt", "yuv420p", "-movflags", "+faststart", path]
+        cmd += ["-c:v", "libx264", "-preset", PRESET, "-crf", str(CRF),
+                "-profile:v", "high", "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart", path]
         self.proc = subprocess.Popen(
             cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
@@ -342,6 +419,10 @@ def compose(screen, ascii_surface):
     screen.blit(ascii_surface, (0, 0))
     if GLOW:
         soft = pygame.transform.scale(screen, (WIDTH // 8, HEIGHT // 8))
+        # Drop the flat background colour before blooming, so a light --bg
+        # doesn't wash the whole frame out.
+        if BG != (0, 0, 0):
+            soft.fill(BG, special_flags=pygame.BLEND_SUB)
         screen.blit(
             pygame.transform.smoothscale(soft, (WIDTH, HEIGHT)),
             (0, 0),

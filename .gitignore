@@ -4,3 +4,14 @@ frames_video/
 frames_hand/
 .venv/
 venv/
+
+# Sample media / local renders
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.avi
+*.gif
+
+# Original third-party renderer (not part of this project)
+/hand.py
