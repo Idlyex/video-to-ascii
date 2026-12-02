@@ -1,5 +1,5 @@
 """
-video_to_ascii — turn any video or GIF into glowing ASCII character art.
+video_to_ascii - turn any video or GIF into glowing ASCII character art.
 
 Every frame is decoded by ffmpeg, sampled onto a character grid, colourised
 from the source pixels and finished with a bloom pass.
