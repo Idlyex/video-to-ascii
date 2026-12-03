@@ -82,7 +82,7 @@ Controls: **Space** — restart, **Esc** — quit.
 | `--bg COLOUR` | Background colour: `black`, `navy`, `#1a1a2e`, `20,20,40`, ... |
 | `--invert` | Invert brightness: bright figures on black instead of a bright field |
 | `--no-invert` | Force the normal look (default) |
-| `--font N` | Glyph size, `4`–`20` (default `8`). Smaller = denser grid |
+| `--font N` | Glyph size, `3`–`20` (default `8`). Smaller = denser grid |
 | `--threshold F` | Cells darker than `F` are left empty, `0.0`–`1.0` (default `0.45`) |
 | `--fps N` | Render/decode rate (default `60`). Use `30` on slower machines |
 | `--no-glow` | Disable the bloom pass (faster) |
@@ -162,13 +162,14 @@ Approximate numbers at the default `1280x720` canvas (Windows, Python 3.13):
 
 | `--font` | grid | fps |
 |---|---|---|
+| 3 | 640×240 | ~38 |
 | 4 | 426×180 | ~58 |
 | 6 | 320×120 | ~80 |
 | 8 | 256×90 | ~85 |
 | 11 | 213×65 | ~90 |
 | 14 | 160×51 | ~100 |
 
-Font sizes below 4 are clamped to 4. If you still drop frames, try `--fps 30`
+Font sizes below 3 are clamped to 3. If you still drop frames, try `--fps 30`
 or `--no-glow`.
 
 ## How it works

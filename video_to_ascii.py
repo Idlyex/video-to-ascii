@@ -12,7 +12,7 @@ from the source pixels and finished with a bloom pass.
     python video_to_ascii.py 1.mp4 --record          # dump PNG frames
     python video_to_ascii.py 1.mp4 --preview p.png --at 2
 
-Tuning: --font 4..14 (default 8), --threshold 0.2..0.7 (default 0.45),
+Tuning: --font 3..20 (default 8), --threshold 0.2..0.7 (default 0.45),
         --fps 30 for slower machines, --no-glow to disable bloom.
 Export: --size WxH, --bg black|#1a1a2e|20,20,40, --crf 0..51, --preset slow.
 Keys: SPACE restart, ESC quit.
@@ -35,7 +35,7 @@ BG = (0, 0, 0)
 WINDOW_TITLE = "video to ascii"
 
 FONT_SIZE = 8
-MIN_FONT = 4           # below this the grid gets too dense for 60 fps
+MIN_FONT = 3           # below this the grid gets too dense to stay readable
 RAMP = ".:;-=+*xo%#&@"
 SLASH = "-/|\\"
 CHARSET = RAMP + SLASH
