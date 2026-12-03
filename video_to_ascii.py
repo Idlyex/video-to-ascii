@@ -414,11 +414,28 @@ class Encoder:
 
 
 # ---------------------------------------------------------------- frame
+def blurred_copy(surface, steps=5):
+    """Area-average a surface down the power-of-two pyramid.
+
+    A single 1/8 nearest-neighbour downscale aliases the periodic text rows into
+    broad horizontal moiré bands. Repeated half-size smoothscales behave like a
+    box filter, so the bloom stays a smooth glow instead of striping the frame.
+    """
+    soft = surface
+    for _ in range(steps):
+        w, h = soft.get_size()
+        nw, nh = max(1, w // 2), max(1, h // 2)
+        if (nw, nh) == (w, h):
+            break
+        soft = pygame.transform.smoothscale(soft, (nw, nh))
+    return soft
+
+
 def compose(screen, ascii_surface):
     screen.fill(BG)
     screen.blit(ascii_surface, (0, 0))
     if GLOW:
-        soft = pygame.transform.scale(screen, (WIDTH // 8, HEIGHT // 8))
+        soft = blurred_copy(screen)
         # Drop the flat background colour before blooming, so a light --bg
         # doesn't wash the whole frame out.
         if BG != (0, 0, 0):

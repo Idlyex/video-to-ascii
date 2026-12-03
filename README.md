@@ -162,12 +162,12 @@ Approximate numbers at the default `1280x720` canvas (Windows, Python 3.13):
 
 | `--font` | grid | fps |
 |---|---|---|
-| 3 | 640×240 | ~38 |
-| 4 | 426×180 | ~58 |
-| 6 | 320×120 | ~80 |
-| 8 | 256×90 | ~85 |
-| 11 | 213×65 | ~90 |
-| 14 | 160×51 | ~100 |
+| 3 | 640×240 | ~30 |
+| 4 | 426×180 | ~46 |
+| 6 | 320×120 | ~57 |
+| 8 | 256×90 | ~64 |
+| 11 | 213×65 | ~63 |
+| 14 | 160×51 | ~66 |
 
 Font sizes below 3 are clamped to 3. If you still drop frames, try `--fps 30`
 or `--no-glow`.
@@ -183,7 +183,8 @@ or `--no-glow`.
    composited over the chosen background. A frame is assembled with a single
    vectorised gather + scatter, so dense grids don't mean thousands of
    Python-level blits.
-4. A cheap bloom (downscale → upscale → additive blend) gives the glow.
+4. A properly area-filtered bloom (half-size pyramid → upscale → additive blend)
+   gives the glow without aliasing the text rows into horizontal bands.
 
 ## Project layout
 

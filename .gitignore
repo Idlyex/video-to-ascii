@@ -15,3 +15,5 @@ venv/
 
 # Original third-party renderer (not part of this project)
 /hand.py
+# Local backward-compat shim for the old script name
+/hand_video.py
